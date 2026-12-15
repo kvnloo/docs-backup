@@ -1,0 +1,240 @@
+---
+title: Set up trajectory model online evaluators
+sidebarTitle: Trajectory model
+tag: Beta
+description: Evaluate agent trajectories in LangSmith with raven-1, a trajectory model that answers typed questions and cites the evidence for each answer.
+---
+
+import OnlineEvaluatorRetentionNote from '/snippets/python/langsmith/online-evaluator-retention-note.mdx';
+
+A trajectory model evaluator scores the path your agent took through a conversation. It uses **raven-1**, LangChain's trajectory model, as the judge and records each answer as feedback on the thread, along with the evidence the answer is based on.
+
+<Note>
+Trajectory model evaluators are in **[beta](/langsmith/release-stages)**. raven-1 is free through December 31, 2026. For LangSmith base rates, see [LangSmith pricing](https://www.langchain.com/pricing).
+</Note>
+
+<OnlineEvaluatorRetentionNote />
+
+## Trajectory models
+
+A trajectory model answers questions about an agent's [trajectory](/langsmith/observability-concepts#trajectories), which is the ordered list of user messages, model responses, tool calls, and tool results in a thread. Given a trajectory and the questions you define, raven-1 returns a typed answer to each question, with evidence quoted from the trajectory. Like a [decision model](/langsmith/online-evaluations-decision-models#decision-models), it returns typed answers rather than generated text.
+
+raven-1 reads the trajectory in LangSmith's standard trajectory format: each message is plain text or typed content blocks, such as reasoning and tool calls. Any trace that renders as a trajectory in the [Trajectory view](/langsmith/trajectory-view-integrations) uses this format. raven-1 uses only open-weights models with appropriate licenses. For the formats raven-1 accepts when you call it directly, see [Trajectory formats](#trajectory-formats).
+
+A trajectory model evaluator differs from a decision model evaluator in the following ways:
+
+- **Input**: raven-1 reads the thread's trajectory directly. You do not write a prompt or map variables into a state.
+- **Evidence**: Each answer can include the passages in the trajectory that it is based on. See [View evidence for feedback](#view-evidence-for-feedback).
+- **Setup**: LangSmith hosts raven-1, so you do not need an API key.
+- **Source**: The evaluator runs only on threads, not on individual runs or datasets.
+
+## Before you begin
+
+Trajectory model evaluators have the following requirements:
+
+- **Plan**: A LangSmith Plus or Enterprise [plan](/langsmith/pricing-plans).
+- **Deployment**: [LangSmith Cloud](/langsmith/cloud) in the GCP US, GCP EU, GCP APAC, or AWS US region, where traces are stored and queried in SmithDB. raven-1 runs on LangSmith's hosted LLM Gateway, so it is not available on [BYOC](/langsmith/byoc) or [self-hosted](/langsmith/self-hosted) installations.
+- **Organization access**: The **Evidence** card appears only if your organization has access to the raven-1 beta. If the card appears but trajectory evaluators are unavailable in your workspace, the card is disabled.
+- **Organization setting**: An [organization admin](/langsmith/rbac#organization-admin) must [turn on raven-1](#us-data-processing) before you can select **Evidence**.
+- **Threads and trajectories**: Your agent's traces must be grouped into [threads](/langsmith/threads) and render as trajectories in the [Trajectory view](/langsmith/trajectory-view-integrations). Most LangSmith integrations set the required metadata for you.
+
+### US data processing
+
+raven-1 is hosted in the United States by LangChain and its [subprocessors](https://trust.langchain.com/subprocessors). Data sent to raven-1, including trace data, is processed in the US.
+
+To turn on raven-1 as an [organization admin](/langsmith/rbac#organization-admin):
+
+1. In the [LangSmith UI](https://smith.langchain.com?utm_source=docs&utm_medium=cta&utm_campaign=langsmith-signup&utm_content=langsmith-online-evaluations-trajectory-model), go to **Settings** > **Workspace** > **AI Features**.
+1. Select **raven-1** and turn on the **raven-1** toggle to accept the terms.
+
+This setting applies to everyone in the organization. Turning it off pauses Evidence evaluators and keeps their configuration. Paused evaluators skip threads and attach no feedback.
+
+## Add a trajectory model online evaluator
+
+To add an Evidence evaluator to an agent environment:
+
+1. In the [LangSmith UI](https://smith.langchain.com?utm_source=docs&utm_medium=cta&utm_campaign=langsmith-signup&utm_content=langsmith-online-evaluations-trajectory-model), select your agent, go to **Tracing**, and select the environment.
+1. Click the **Online Evaluators** tab.
+1. Click **+ Evaluator** to open the **Configure Evaluator** panel.
+1. Under **Developed by LangChain**, select **Evidence**, then name your evaluator.
+1. Under **Feedback Configuration**, edit the starting question or add your own. raven-1 supports up to 10 questions per evaluator and 16 options per **Choice** question. By default, the **Noul** question `satisfaction` asks "Is the user satisfied?" Each question's name becomes a feedback key. See [Question types](/langsmith/online-evaluations-decision-models#question-types) for **Noul**, **Choice**, and **Score**.
+1. (Optional) Apply a filter or set a sampling rate. These work the same way as for other [trajectory evaluators](/langsmith/online-evaluations-multi-turn#settings-and-constraints), which do not support backfill.
+1. To save the evaluator, click **Create** or **Save**.
+
+The evaluator samples eligible threads once they go idle. Only runs from the past 7 days count, and a single execution processes at most 500 matching threads. The same [limits](/langsmith/online-evaluations-multi-turn#limits) apply to other thread-level evaluators. LangSmith converts each answer to feedback as described in [Map answers to feedback keys](/langsmith/online-evaluations-decision-models#map-answers-to-feedback-keys). On the **Evaluators** page, the evaluator's type is **Trajectory**.
+
+You can also create a trajectory model evaluator [with the API or SDKs](#create-the-evaluator-with-the-api-or-sdks).
+
+## Create the evaluator with the API or SDKs
+
+To create a trajectory model evaluator and attach it to an agent environment in one request, send a `POST` request to the `/api/v1/runs/rules/trajectory-models` endpoint. LangSmith sets raven-1 as the model and evaluates each thread's trajectory, so the request needs no provider, model, or prompt fields, only your questions. Each question's key becomes a feedback key.
+
+The request fails with a `403` until an organization admin turns on raven-1, as described in [US data processing](#us-data-processing).
+
+The following request creates a trajectory model evaluator on an agent environment. Set `LANGSMITH_API_KEY` to your LangSmith API key and `LANGSMITH_WORKSPACE_ID` to the ID of the workspace that contains the agent environment, and replace `<your-session-id>` with the agent environment's `tracer_session_id`. To get it, see [Resolve an agent environment](/langsmith/resolve-an-agent).
+
+```bash
+curl -X POST 'https://api.smith.langchain.com/api/v1/runs/rules/trajectory-models' \
+  -H 'Content-Type: application/json' \
+  -H "X-API-Key: $LANGSMITH_API_KEY" \
+  -H "X-Tenant-Id: $LANGSMITH_WORKSPACE_ID" \
+  -d '{
+    "display_name": "user-satisfaction",
+    "session_id": "<your-session-id>",
+    "questions": {
+      "satisfaction": {
+        "type": "noul",
+        "instructions": "Is the user satisfied?"
+      }
+    }
+  }'
+```
+
+The request body accepts the following fields:
+
+- **`display_name`**: The evaluator name. Required.
+- **`session_id`**: The `tracer_session_id` of the agent environment whose threads to evaluate. Required.
+- **`questions`**: The questions, keyed by feedback key, in the order to ask them. Required, up to 10 questions. They take the same fields as [decision model questions](/langsmith/decision-model-evaluator#create-the-evaluator-with-the-api), except that a `choice` question takes at most 16 `options`. Each question's instructions and answer options are limited to 500 tokens combined. The create request does not validate these limits; an evaluator that exceeds them fails at run time with a 422.
+- **`sampling_rate`**: The fraction of threads to evaluate, from 0 to 1. Defaults to 1.
+- **`filter`**: A filter that limits evaluation to threads whose runs match it. Trajectory evaluators accept the fields described in [Settings and constraints](/langsmith/online-evaluations-multi-turn#settings-and-constraints). For the filter syntax, see [Query syntax](/langsmith/filter-traces#query-syntax).
+
+The LangSmith SDKs call the same endpoint with `evaluators.create_trajectory_model()` in Python and `evaluators.createTrajectoryModel()` in TypeScript. They take the same fields as the request body.
+
+For the full schema, see [Create trajectory model rule](/langsmith/smith-api/run/create-trajectory-model-rule) in the API reference.
+
+## View evidence for feedback
+
+Evidence lets you check why the evaluator gave an answer without reading the whole thread. LangSmith attaches only the passages the model is most confident in, so some feedback has no evidence.
+
+Evidence comes only from the parts of the trajectory that raven-1 sees. Before judging, LangSmith packs the trajectory into a document with a budget of about 16,000 tokens. LangSmith packs only user, assistant, and tool messages, and drops system messages. Longer trajectories are truncated, with `[… N tokens cut …]` and `[… N messages omitted …]` markers in place of the removed content. An answer about dropped or truncated content has no evidence.
+
+To view evidence for a feedback key:
+
+1. Open a thread that the evaluator scored, and select the **Trajectory** tab.
+1. Click the evaluator's feedback to open its details.
+1. In the feedback details, click **Show evidence**.
+
+   The view highlights each passage. A toolbar at the top shows the feedback key and the passage you are on, such as **Evidence 1 of 3**.
+1. Use the up and down arrows in the toolbar to move between passages. To stop stepping through evidence, close the toolbar.
+
+## Trajectory formats
+
+A trajectory model evaluator reads each thread's trajectory in LangSmith's standard trajectory format, so setting one up involves no format choice. You choose a format when you call raven-1 directly through the [LLM Gateway](/langsmith/llm-gateway-decision-models): the request's `state` field takes the trajectory in the format your agent framework produces. The gateway converts every accepted format to the same internal message types before analysis. What the judge sees still depends on the format's conversion: a LangSmith `image` block is shown as a bare `[image]` marker, while a Chat Completions image shows its URL. Each evidence span maps back to your original request as the message, item, or step it came from, plus the field path and character offsets of the quoted text.
+
+Direct calls require access to the raven-1 beta for your organization; without it, the gateway returns a 404 that the model is not available. They are served in the GCP US region.
+
+The following request asks raven-1 about a trajectory in LangSmith's standard trajectory format. Set `LANGSMITH_API_KEY` to your LangSmith API key and `LANGSMITH_WORKSPACE_ID` to the ID of your workspace:
+
+```bash
+curl https://gateway.smith.langchain.com/v1/systemone \
+  -H "Authorization: Bearer $LANGSMITH_API_KEY" \
+  -H "X-Tenant-Id: $LANGSMITH_WORKSPACE_ID" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "state": [
+      {"role": "human", "content": "Book a flight to Lisbon on Friday."},
+      {"role": "ai", "content": [{"type": "tool_call", "id": "call_1", "name": "search_flights", "args": {"destination": "LIS"}}]},
+      {"role": "tool", "name": "search_flights", "tool_call_id": "call_1", "content": "No seats available on Friday."},
+      {"role": "ai", "content": "There are no seats available on that flight."}
+    ],
+    "model": "raven-1",
+    "questions": {
+      "satisfaction": {
+        "type": "noul",
+        "instructions": "Is the user satisfied?"
+      }
+    }
+  }'
+```
+
+Answers come back under the same question IDs. Each answer's evidence spans locate the quoted passage in the messages you sent, by message index, field path, and character offsets. Noul answers are clamped between 0.01 and 0.99, and probabilities, confidence, and scores are rounded to two decimals.
+
+Questions in a direct call take a `criteria` field rather than the decision model question fields used when [creating an evaluator](#create-the-evaluator-with-the-api-or-sdks). `criteria` holds `true` and `false` descriptions for noul, an option-to-description map for choice, and a list of levels for score.
+
+### Accepted formats
+
+`state` accepts the following formats.
+
+#### LangSmith standard trajectory format
+
+Send a list of messages, or an object whose `messages` field holds the list (its other fields are ignored).
+
+Each message takes the following fields:
+
+- **`role`**: `human`, `ai`, `system`, or `tool`.
+- **`content`**: A plain string or typed content blocks, such as `text`, `reasoning`, `tool_call`, and `image`.
+- **`name`**: On a tool message, the tool that produced it.
+- **`id`**: The provider's message ID, when recorded.
+- **`tool_call_id`**: On a tool message, the `id` of the `tool_call` block it answers.
+
+Fields beyond these are ignored, and the judge never sees your tool schemas.
+
+The judge reads only `human`, `ai`, and `tool` messages, dropping `system` messages before analysis. An `image` block is shown to the judge as a bare `[image]` marker; `audio`, `video`, and `file` blocks are dropped.
+
+#### OpenAI Chat Completions
+
+Send a list of messages as in a Chat Completions request's `messages`, or the full request body. A `state` that matches no other format is read as Chat Completions.
+
+Images, audio, and files are shown to the judge as short text placeholders, such as `[image: https://example.com/a.png]`. Base64-encoded media becomes its type and size, such as `[image: image/png, 82 KB base64 omitted]`, never the raw data. The judge does not see `system` and `developer` messages.
+
+If you are starting from LangChain message objects, convert them first with `convert_to_openai_messages`: LangChain's native dump format uses `type` instead of `role` and is rejected.
+
+#### OpenAI Responses
+
+Send an item list or a full request body, including a string `input` (read as one user message) and history from the OpenAI Agents SDK for JavaScript.
+
+A reasoning item shows its summary; encrypted reasoning content is not shown. Tool calls and their outputs are shown as tool calls and tool messages, linked by `call_id`. Other items, such as `web_search_call` or `input_image`, are shown by their type. Instructions and `system` or `developer` messages are not shown to the judge.
+
+Evidence offsets into a call's JSON `arguments` count characters in the string as sent.
+
+#### Anthropic Messages
+
+Send the `messages` of an Anthropic Messages request.
+
+`thinking` blocks are read as reasoning, and each `tool_result` becomes its own tool message rather than starting a new user turn. Images become `image` blocks, shown to the judge as `[image]`. The judge does not see the top-level `system` prompt.
+
+#### ATIF
+
+Send a Harbor [Agent Trajectory Interchange Format](https://github.com/harbor-framework/harbor/blob/main/rfcs/0001-trajectory-format.md) (ATIF) export directly as `state`, such as a `trajectory.json`.
+
+Each step becomes one message from its reasoning, message, and tool calls, plus one tool message per tool-observation result. Media is shown by its type. A step's `tool_calls: null` means it made no calls.
+
+Nested sub-agent trajectories, metrics, and `extra` fields are ignored.
+
+### Detection and rejection
+
+The gateway detects the format from the shape of `state`, in this order:
+
+1. An object with `steps` is ATIF.
+1. A conversation where any message has a `human`, `ai`, or `unknown` role is LangSmith format.
+1. A top-level `system` prompt with only user and assistant messages, or a conversation with an Anthropic-only block type such as `thinking` or `*_tool_use`, is Anthropic Messages.
+1. An object with `input`, or Responses-only item or part types such as `function_call` or `input_text`, is OpenAI Responses.
+1. Anything else is Chat Completions. Plain-text Anthropic or OpenAI Responses conversations land here and analyze the same way.
+
+For raven-1, `state` must be a trajectory. A bare string is rejected with a 422. A trajectory with nothing to analyze, such as reasoning without a summary, is also rejected with a 422. A `state` that mixes formats is rejected with a 422 naming the mismatched block or field, such as a Responses `input_text` part in an Anthropic conversation, instead of silently dropping it. The error message states the acceptance rule and lists what failed.
+
+### Limits
+
+- **Questions**: 1 to 10 per request, and at most 500 tokens per question, including its instructions and criteria. Requests past either limit are rejected with a 422.
+- **Trajectory length**: The judge reads a packed version of the trajectory within a 16,000-token budget. Longer trajectories are cut with `[… N tokens cut …]` and `[… N messages omitted …]` markers, and evidence can cite only the parts that were shown.
+- **Request size**: 40 MB. Larger requests are rejected with a 413.
+- **Model**: An unknown `model` value is rejected with a 422. If the model backend cannot be reached, the gateway returns a 502.
+- **Billing**: The response's `usage.input_tokens` is the billable token count: input tokens beyond 200,000 are billed at one fifth of the full rate. The unadjusted count is in `usage.input_token_details.total_tokens`.
+
+## See also
+
+- [Set up multi-turn online evaluators](/langsmith/online-evaluations-multi-turn): Evaluate threads with an LLM as the judge.
+- [Set up decision model online evaluators](/langsmith/online-evaluations-decision-models): Evaluate runs or threads with a decision model.
+- [Trajectory view integrations](/langsmith/trajectory-view-integrations): Frameworks and SDKs whose traces render as trajectories.
+- [Decision models in the LLM Gateway](/langsmith/llm-gateway-decision-models): Call decision models through the LLM Gateway from your own application.
+
+---
+
+<div className="source-links">
+<Callout icon="terminal-2">
+    [Connect these docs](/use-these-docs) to your agent of choice via MCP for real-time answers.
+</Callout>
+<Callout icon="edit">
+    [Edit this page on GitHub](https://github.com/langchain-ai/docs/edit/main/src/langsmith/online-evaluations-trajectory-model.mdx) or [file an issue](https://github.com/langchain-ai/docs/issues/new/choose).
+</Callout>
+</div>

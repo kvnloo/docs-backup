@@ -1,0 +1,369 @@
+---
+title: Get started locally
+sidebarTitle: Get started locally
+description: Create and deploy your first managed agent, a persistent agent that sends you a daily brief in Slack, with the mda CLI.
+---
+
+import ManagedDeepAgentsPublicBetaNote from '/snippets/python/langsmith/managed-agents-public-beta-note.mdx';
+import ManagedDeepAgentsPrerequisites from '/snippets/python/langsmith/managed-agents-prerequisites.mdx';
+
+Create and deploy your first managed agent: a persistent agent that sends you a daily brief in Slack, built from your own calendar and email. Scaffold a project, configure the model and instructions, add a schedule tool and [Tool Gateway](/langsmith/tool-gateway) tools, test in [LangSmith Studio](/langsmith/studio), and deploy with the [`mda` CLI](/langsmith/python/managed-agents-cli). LangSmith Managed Agents supplies the [Deep Agents harness](/oss/python/deepagents/overview) and hosted runtime.
+
+After this quickstart, explore [LangSmith Managed Agents patterns](/langsmith/python/managed-agents-patterns) to add Slack watch mode, memory-backed goals, heartbeats, dreaming, adoptable playbooks, or parallel subagents.
+
+<ManagedDeepAgentsPublicBetaNote />
+
+## Prerequisites
+
+<ManagedDeepAgentsPrerequisites />
+
+You also need:
+
+- A LangSmith Plus or Enterprise plan, for [Tool Gateway](/langsmith/tool-gateway). The agent reads your apps through it.
+- (Optional) A Slack workspace where you can install apps, to get each brief in Slack.
+
+## Add the `langchain-managed-deep-agents` skill
+
+The [`langchain-managed-deep-agents` skill](https://github.com/langchain-ai/langchain-skills/blob/main/skills/langchain-managed-deep-agents/SKILL.md) walks a coding agent through building, testing, and deploying a managed agent with the `mda` CLI. To add it to the current project, run:
+
+```bash
+npx skills add langchain-ai/langchain-skills --skill langchain-managed-deep-agents --yes
+```
+
+Or paste this prompt into your coding agent:
+
+<Prompt
+    description="Build a managed agent with the quickstart"
+    icon="sparkles"
+    actions={["copy"]}
+>
+Create and deploy a managed agent in this working directory by following the LangSmith Managed Agents quickstart.
+
+## Step 1: Read the guide
+
+Fetch and follow https://docs.langchain.com/langsmith/managed-agents-quickstart.md as the source of truth for CLI commands, project layout, and deployment steps. Prefer the Python or TypeScript path that matches this project.
+
+## Step 2: Install the skill
+
+If the `langchain-managed-deep-agents` skill is not already available, install it:
+
+```bash
+npx skills add langchain-ai/langchain-skills --skill langchain-managed-deep-agents --yes
+```
+
+Use that skill for the rest of the workflow when it is available.
+
+## Step 3: Prerequisites and secrets
+
+Confirm the user has LangSmith access and any required model credentials. If a required API key is missing, ask them to set it in the shell or a `.env` file, then wait. Do not invent, hardcode, or commit secrets.
+
+## Step 4: Scaffold, configure, test, and deploy
+
+Follow the quickstart steps in order: initialize the project with `mda`, configure the model and instructions, test in LangSmith Studio, and deploy with the `mda` CLI. Stop and ask when a dashboard action or credential can only be completed by the user in the LangSmith UI.
+
+## Rules
+
+- Stay scoped to the quickstart. Do not add unrelated products or rewrite the generated project layout unless the guide requires it.
+- Prefer the `mda` CLI and the `langchain-managed-deep-agents` skill over inventing a custom deployment path.
+- Ask rather than guess when a secret, plan-tier limit, or UI-only step is unclear.
+</Prompt>
+
+## Create and deploy an agent
+
+<Steps>
+  <Step title="Set up the project" id="set-up-the-project">
+
+Create a project and open its directory:
+
+```bash
+uvx --from managed-deepagents mda init persistent-agent
+cd persistent-agent
+```
+
+
+
+
+You now have all the scaffolding for your agent.
+
+  </Step>
+
+  <Step title="Choose your model" id="choose-your-model">
+
+This quickstart runs the agent on Kimi K3 through [LLM Gateway](/langsmith/llm-gateway). Kimi K3 needs no model provider API key: model calls use your workspace's [Gateway Credits](/langsmith/llm-gateway-credits), available on paid plans other than Enterprise.
+
+Open `agent.py` and set the model:
+
+```python agent.py
+from managed_deepagents import define_deep_agent
+
+agent = define_deep_agent(
+    name="persistent-agent",
+    model="langsmith:moonshotai/kimi-k3",
+)
+```
+
+
+
+
+To use another model, set it as `provider:model` instead, such as `anthropic:claude-sonnet-4-6` or `google_genai:gemini-4-hydrogen`, and add your provider API key to `.env`:
+
+```text .env
+ANTHROPIC_API_KEY=<ANTHROPIC_API_KEY>
+```
+
+`mda deploy` adds the provider key to the deployment. You can also use any [other chat provider](/oss/python/integrations/chat/).
+
+<Warning>
+Do not commit the `.env` file into version control. It contains secrets.
+</Warning>
+
+  </Step>
+
+  <Step title="Set up LangSmith" id="set-up-langsmith">
+
+LangSmith Managed Agents runs on LangSmith. A LangSmith personal access token (PAT) authenticates local development with `mda dev`, deploys the agent with `mda deploy`, and opens the agent in [LangSmith Studio](/langsmith/studio) so you can chat with it and inspect traces.
+
+[Sign up for LangSmith](https://smith.langchain.com?utm_source=docs&utm_medium=cta&utm_campaign=langsmith-signup&utm_content=langsmith-managed-agents-quickstart) if you do not already have an account.
+
+To create a PAT, open [Settings](https://smith.langchain.com/settings), go to **API Keys**, and click **Create API Key**. Create a personal access token, not a service key: the schedule tool and Tool Gateway tools run as you, and a service key is not a person. For more details, see [Create an account and API key](/langsmith/create-account-api-key).
+
+On [BYOC](/langsmith/byoc), sign in to your own data plane and create the key there. Set `LANGSMITH_ENDPOINT` to the data plane's API URL as well. See [Select a BYOC data plane](/langsmith/python/managed-agents-deploy#select-a-byoc-data-plane).
+
+On self-hosted LangSmith, create the key on your instance. Set `LANGSMITH_ENDPOINT` and `LANGSMITH_WORKSPACE_ID` as described in [Select a self-hosted instance](/langsmith/python/managed-agents-deploy#select-a-self-hosted-instance).
+
+Add your PAT to `.env`:
+
+```text .env
+LANGSMITH_API_KEY=<LANGSMITH_API_KEY>
+```
+
+  </Step>
+  <Step title="Edit the instructions" id="edit-the-instructions">
+
+Open `instructions.md` and describe how the agent should behave:
+
+```markdown instructions.md
+# Persistent Agent
+
+You send each person a short daily brief in Slack, built from their own apps.
+
+- When someone asks for a brief or other recurring work, create it with the
+  schedule tool, using a cron and their timezone. Ask for their timezone if you
+  don't know it.
+- Use your Tool Gateway tools to read their calendar, email, and other apps.
+  Search those tools before you say you can't do something.
+- Keep each brief short and lead with what needs attention today.
+- Use list_schedules and cancel_schedule when someone wants to see or stop a
+  brief.
+```
+
+When you deploy, Managed Agents syncs these instructions to [LangSmith Context Hub](/langsmith/python/managed-agents-context-hub), where you can update them without redeploying the agent.
+
+  </Step>
+
+  <Step title="Add a scheduler and tool connectors" id="add-scheduler-and-tools">
+
+Create schedule tools with the runtime schedules API. Each schedule belongs to the person who asked for it, runs on a cron in their timezone, and posts each run as a new message in their conversation.
+
+Create the `tools` package and its schedules module:
+
+```bash
+mkdir tools && touch tools/__init__.py tools/schedules.py
+```
+
+Add the tools to `tools/schedules.py`:
+
+```python tools/schedules.py
+from langchain.tools import tool
+from managed_deepagents import ManagedDeepAgentRuntime
+
+ME = {"type": "user"}
+
+
+@tool
+async def schedule(
+    task: str, cron: str, runtime: ManagedDeepAgentRuntime, tz: str = "UTC"
+) -> str:
+    """Run a task for the current user on a cron schedule, such as a daily brief.
+
+    task: what to do on each run, written to stand on its own.
+    cron: 5-field cron, such as "0 8 * * 1-5" for weekdays at 8am.
+    tz: the person's IANA timezone, such as America/New_York.
+    """
+    item = await runtime.schedules.create(owner=ME, cron=cron, timezone=tz, prompt=task)
+    return f"Created schedule {item['id']}."
+
+
+@tool
+async def list_schedules(runtime: ManagedDeepAgentRuntime) -> str:
+    """List the current user's schedules."""
+    page = await runtime.schedules.list(owner=ME)
+    lines = [f"{s['id']}: {s['cron']} {s.get('prompt', '')}" for s in page["items"]]
+    return "\n".join(lines) or "No schedules."
+
+
+@tool
+async def cancel_schedule(schedule_id: str, runtime: ManagedDeepAgentRuntime) -> str:
+    """Cancel one of the current user's schedules by its ID."""
+    await runtime.schedules.delete(schedule_id, owner=ME)
+    return "Cancelled."
+```
+
+
+
+
+Then connect the agent to [Tool Gateway](/langsmith/tool-gateway). The [me kit](/langsmith/tool-gateway-tool-kits#use-the-me-kit) serves every tool each person can use, such as Gmail, Google Calendar, or Linear, and runs each call with that person's own connected account:
+
+```python tools/mcp.py
+from managed_deepagents import define_mcp
+
+mcp = define_mcp(
+    servers={
+        "tool_gateway": {
+            "transport": "http",
+            "url": "https://api.smith.langchain.com/v1/managed-tools/kits/me/mcp?mode=search",
+            "auth": "langsmith",
+        },
+    },
+    throw_on_load_error=False,
+)
+```
+
+
+
+
+Outside the GCP US region, use your region's LangSmith API URL in `url`. For saved kits and profiles, see [Use Tool Gateway tools](/langsmith/python/managed-agents-mcp-connectors#use-tool-gateway-tools).
+
+Finally, add the schedule tools to the agent:
+
+```python agent.py
+from managed_deepagents import define_deep_agent
+
+from tools.schedules import cancel_schedule, list_schedules, schedule
+
+agent = define_deep_agent(
+    name="persistent-agent",
+    model="langsmith:moonshotai/kimi-k3",  # keep the model you chose
+    tools=[schedule, list_schedules, cancel_schedule],
+)
+```
+
+
+
+
+The agent loads the Tool Gateway tools from `tools/mcp` on its own, so they do not go in `tools`. For more options, see [Create schedules at runtime](/langsmith/python/managed-agents-schedules#create-schedules-at-runtime) and [Tools](/langsmith/python/managed-agents-tools).
+
+  </Step>
+
+  <Step title="Run locally" id="run-locally">
+
+Install the project dependencies and start the agent:
+
+```bash
+uv sync
+uv run mda dev
+```
+
+
+
+
+`mda dev` loads the API keys from `.env`, starts a local Agent Server, and opens the agent in LangSmith Studio.
+
+In Studio, send:
+
+```txt wrap
+What's on my calendar today?
+```
+
+The agent searches its Tool Gateway tools for a calendar tool and calls it. The first time, the call returns a sign-in link instead: open it, connect your account, and ask again. Connect your email the same way. If your workspace has no calendar or email server in Tool Gateway, see [Add MCP servers to Tool Gateway](/langsmith/tool-gateway-servers).
+
+Tracing results in errors until you register the agent. For details, see [Trace local runs](/langsmith/python/managed-agents-local-development#trace-local-runs).
+  </Step>
+
+  <Step title="Add Slack (optional)" id="add-slack">
+
+To get each brief in Slack, add a [Slack channel](/langsmith/python/managed-agents-channels-slack):
+
+```bash
+uv run mda channels init slack
+```
+
+
+
+
+The command adds a Slack channel declaration in `channels/`, so the deployed agent answers in Slack without a Slack app manifest or bot tokens.
+
+To skip Slack, go to the next step. The agent still deploys and you can chat with it in Studio, but each scheduled brief runs in a new thread on the deployment instead of reaching you in Slack. To deliver briefs through another service, see [Channels](/langsmith/python/managed-agents-channels).
+
+  </Step>
+
+  <Step title="Deploy the agent" id="deploy-the-agent">
+
+On BYOC or self-hosted LangSmith, add `--push-to <image-repository>` to the deploy command. Both environments deploy from images in a registry you manage.
+
+Deploy the project by running:
+
+```bash
+uv run mda deploy
+```
+
+
+
+
+If you added Slack, deploy also connects it. If deploy asks how to set up the Slack app, choose the recommended option. Deploy opens Slack in your browser: authorize LangSmith, then install the app. If your Slack workspace requires an admin to approve apps, deploy waits for that approval.
+
+Managed Agents packages the project and runs it as a hosted deployment on [LangSmith Agent Server](/langsmith/agent-server). When deployment finishes, the CLI prints a **Dashboard** link, where you manage the deployment, and a **Chat in Studio** link, where you test the deployed agent. For deployment options and secrets handling, see [Deploy a Managed Agent](/langsmith/python/managed-agents-deploy).
+
+  </Step>
+
+  <Step title="Get your daily brief" id="get-your-daily-brief">
+
+In Slack, open a direct message with the app and send the following. If you skipped Slack, send it from the **Chat in Studio** link instead:
+
+```txt wrap
+Every weekday at 8am, send me a brief of today's calendar and anything urgent in my email. My timezone is America/New_York.
+```
+
+The agent calls the `schedule` tool with a cron and your timezone, then confirms. Each weekday at 8am, the brief posts as a new message in this conversation, or as a new thread in Studio if you skipped Slack. You connected your calendar and email in the local test, so the brief can read them. If it needs an app you have not connected, the brief includes a sign-in link instead.
+
+To check or stop your briefs, ask the agent:
+
+```txt wrap
+What briefs do I have? Cancel the daily one.
+```
+
+To inspect each run, use [LangSmith observability](/langsmith/observability-quickstart). To extend the agent, add [memory](/langsmith/python/managed-agents-memory) so it learns each person's preferences, a [browser](/langsmith/python/managed-agents-browser-use) for sites without tools, or [subagents](/langsmith/python/managed-agents-subagents) for longer research.
+
+  </Step>
+</Steps>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Patterns" icon="book" href="/langsmith/python/managed-agents-patterns">
+    Combine memory, schedules, Slack channels, and async subagents into working agents.
+  </Card>
+  <Card title="Design agent template" icon="palette" href="/langsmith/python/managed-agents-design-agent">
+    Deploy LangChain's open-source design agent instead of scaffolding from scratch.
+  </Card>
+  <Card title="Persistent Agent template" icon="robot" href="https://github.com/langchain-samples/Persistent-Agent">
+    Deploy the open-source persistent agent: memory-backed goals, Slack watching, overnight dreaming, and background subagents.
+  </Card>
+  <Card title="Custom tools" icon="tool" href="/langsmith/python/managed-agents-tools">
+    Add authored LangChain tools from your project.
+  </Card>
+  <Card title="Connections" icon="key" href="/langsmith/python/managed-agents-connections">
+    Authenticate with external services, as the agent or as the caller.
+  </Card>
+</CardGroup>
+
+---
+
+<div className="source-links">
+<Callout icon="terminal-2">
+    [Connect these docs](/use-these-docs) to your agent of choice via MCP for real-time answers.
+</Callout>
+<Callout icon="edit">
+    [Edit this page on GitHub](https://github.com/langchain-ai/docs/edit/main/src/langsmith/managed-agents-quickstart.mdx) or [file an issue](https://github.com/langchain-ai/docs/issues/new/choose).
+</Callout>
+</div>

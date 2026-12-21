@@ -25,10 +25,10 @@ Deployments use the newest `stable` version by default and are automatically upd
 
 ## v0.21
 
-Latest version: `0.21.0rc6`
+Latest version: `0.21.0rc7`
 
 <Callout icon="info" color="#F59E0B">
-This minor line is still a release candidate. The last stable release is `0.20.4`.
+This minor line is still a release candidate. The last stable release is `0.20.5`.
 </Callout>
 ### Changes
 
@@ -70,6 +70,7 @@ This minor line is still a release candidate. The last stable release is `0.20.4
 - Fixes "database is locked" errors when two local dev servers share one SQLite file on Windows
 - Updates the thread event streaming deprecation warning: apps on `@langchain/vue`, `@langchain/svelte` or `@langchain/angular` 1.x now move to `client.runs.stream` from `@langchain/langgraph-sdk`, since those packages are no longer maintained.
 - Shows a readable message and a stable error code instead of "An internal error occurred" when a model provider rejects a request, such as an invalid API key or a rate limit. Applies to provider packages that raise langchain-core's model errors (langchain-core 1.6.0 or later).
+- Adds `LANGGRAPH_DISABLE_RESPONSE_COMPRESSION` to disable built-in zstd compression for JSON responses and event streams.
 
 #### Security
 - Stops the unauthenticated `/info` endpoint from reporting the workspace and deployment IDs.
@@ -83,6 +84,13 @@ This minor line is still a release candidate. The last stable release is `0.20.4
 - Deprecates the thread event streaming endpoints (`POST /threads/{thread_id}/stream/events`, its WebSocket, and `POST /threads/{thread_id}/commands`), which now send `Deprecation` and `Link` headers and log a warning. Use `POST /threads/{thread_id}/runs/stream` and `GET /threads/{thread_id}/stream` instead, or upgrade `@langchain/react` to 2.0.
 
 <Accordion title="v0.21 releases">
+<Update label="2026-12-18" tags={["agent-server"]}>
+## v0.21.0rc7
+
+### Fixes
+- Adds `LANGGRAPH_DISABLE_RESPONSE_COMPRESSION` to disable built-in zstd compression for JSON responses and event streams.
+
+</Update>
 <Update label="2026-12-16" tags={["agent-server"]}>
 ## v0.21.0rc6
 
@@ -173,7 +181,7 @@ This minor line is still a release candidate. The last stable release is `0.20.4
 
 ## v0.20
 
-Latest version: `0.20.4`
+Latest version: `0.20.5`
 ### Changes
 
 #### New Features
@@ -224,6 +232,8 @@ Latest version: `0.20.4`
 - Fixed Agent Server startup failures when BYOC or self-hosted deployments use an organization-scoped LangSmith API key.
 - Fixes "database is locked" errors when two local dev servers share one SQLite file on Windows
 - Updates the thread event streaming deprecation warning: apps on `@langchain/vue`, `@langchain/svelte` or `@langchain/angular` 1.x now move to `client.runs.stream` from `@langchain/langgraph-sdk`, since those packages are no longer maintained.
+- Adds `LANGGRAPH_DISABLE_RESPONSE_COMPRESSION` to disable built-in zstd compression for JSON responses and event streams.
+- Keeps streams open through a graceful Redis failover instead of cutting them.
 
 #### Security
 - Python packages in the Wolfi -fips images (psycopg, cryptography, grpcio) now use the image's FIPS-validated OpenSSL instead of their own bundled copies.
@@ -245,6 +255,14 @@ Latest version: `0.20.4`
 - Deprecates the thread event streaming endpoints (`POST /threads/{thread_id}/stream/events`, its WebSocket, and `POST /threads/{thread_id}/commands`), which now send `Deprecation` and `Link` headers and log a warning. Use `POST /threads/{thread_id}/runs/stream` and `GET /threads/{thread_id}/stream` instead, or upgrade `@langchain/react` to 2.0.
 
 <Accordion title="v0.20 releases">
+<Update label="2026-12-21" tags={["agent-server"]}>
+## v0.20.5
+
+### Fixes
+- Adds `LANGGRAPH_DISABLE_RESPONSE_COMPRESSION` to disable built-in zstd compression for JSON responses and event streams.
+- Keeps streams open through a graceful Redis failover instead of cutting them.
+
+</Update>
 <Update label="2026-12-15" tags={["agent-server"]}>
 ## v0.20.4
 
@@ -399,7 +417,7 @@ Latest version: `0.20.4`
 
 ## v0.19
 
-Latest version: `0.19.6`
+Latest version: `0.19.7`
 ### Changes
 
 #### New Features
@@ -437,6 +455,9 @@ Latest version: `0.19.6`
 - When a run streams subgraphs (`stream_subgraphs=True`), stores the thread's `status`, `values` and `interrupts`, and a webhook's `values`, from the root graph only, the same as for a run that does not stream subgraphs. Before, a subgraph's last checkpoint could become the thread's stored state. While a subgraph waits at an interrupt, `GET /threads/{thread_id}` no longer returns the values that the subgraph's nodes wrote; read them from the paused task's `state` in `GET /threads/{thread_id}/state?subgraphs=true`. Also keeps an interrupt on the thread when its resumed task fails.
 - Fixes an intermittent `PermissionError` when the local dev server starts on Windows.
 - Fixed Agent Server startup failures when BYOC or self-hosted deployments use an organization-scoped LangSmith API key.
+- Fixes "database is locked" errors when two local dev servers share one SQLite file on Windows
+- Adds `LANGGRAPH_DISABLE_RESPONSE_COMPRESSION` to disable built-in zstd compression for JSON responses and event streams.
+- Keeps streams open through a graceful Redis failover instead of cutting them.
 
 #### Security
 - Upgrades the bundled langgraph to 1.2.14 (GHSA-3fx2-cqw9-xr3c) and langgraph-checkpoint-postgres to 3.1.3 (GHSA-6hmw-9432-67qq). Interrupts in run outputs and in `values` and `updates` stream events now include `response_schema` (`null` when unset).
@@ -447,6 +468,15 @@ Latest version: `0.19.6`
 - The Agent Server OpenAPI spec is now titled "LangSmith Agent Server".
 
 <Accordion title="v0.19 releases">
+<Update label="2026-12-21" tags={["agent-server"]}>
+## v0.19.7
+
+### Fixes
+- Fixes "database is locked" errors when two local dev servers share one SQLite file on Windows
+- Adds `LANGGRAPH_DISABLE_RESPONSE_COMPRESSION` to disable built-in zstd compression for JSON responses and event streams.
+- Keeps streams open through a graceful Redis failover instead of cutting them.
+
+</Update>
 <Update label="2026-12-11" tags={["agent-server"]}>
 ## v0.19.6
 
